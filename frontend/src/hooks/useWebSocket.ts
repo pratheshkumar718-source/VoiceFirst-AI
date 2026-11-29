@@ -23,10 +23,12 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   const [serverMode, setServerMode] = useState<string>('ready');
+  const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
 
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
+  const serverModeRef = useRef<string>('ready');
   const wsRef = useRef<WebSocket | null>(null);
   const outgoingQueueRef = useRef<string[]>([]);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -163,7 +165,16 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
           const data = JSON.parse(event.data);
 
           if (data.type === 'status') {
-            setServerMode(data.mode || 'connected');
+            const nextMode = data.mode || 'connected';
+            serverModeRef.current = nextMode;
+            setServerMode(nextMode);
+            if (typeof data.gemini_configured === 'boolean') {
+              setGeminiConfigured(data.gemini_configured);
+            } else if (nextMode === 'api_key_missing') {
+              setGeminiConfigured(false);
+            } else if (nextMode === 'gemini_live') {
+              setGeminiConfigured(true);
+            }
             setStatus('connected');
           } else if (data.type === 'audio') {
             // Live PCM audio from Gemini
@@ -180,7 +191,11 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
             optionsRef.current.onTranscript?.(newMsg);
 
             // If fallback mode (no live audio stream returned), synthesize via Web Speech API
-            if (data.role === 'model' && serverMode !== 'gemini_live') {
+            if (
+              data.role === 'model' &&
+              serverModeRef.current !== 'gemini_live' &&
+              serverModeRef.current !== 'api_key_missing'
+            ) {
               speakTextFallback(data.text, optionsRef.current.language || 'en');
             }
           } else if (data.type === 'field_detected') {
@@ -208,7 +223,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       console.warn('Failed to construct WebSocket:', err);
       setStatus('error');
     }
-  }, [playPcmAudio, speakTextFallback, serverMode]);
+  }, [playPcmAudio, speakTextFallback]);
 
   const disconnect = useCallback(() => {
     if (pingIntervalRef.current) {
@@ -288,6 +303,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
     messages,
     isAiSpeaking,
     serverMode,
+    geminiConfigured,
     connect,
     disconnect,
     sendAudioChunk,
