@@ -59,6 +59,14 @@ export interface FormExtractResponse {
   form_data: Record<string, any>;
 }
 
+export interface HealthResponse {
+  status: string;
+  project: string;
+  version: string;
+  gemini_live_configured: boolean;
+  supabase_configured: boolean;
+}
+
 export interface GeneratePdfResponse {
   success: boolean;
   filename: string;
@@ -161,7 +169,7 @@ export const DEFAULT_SAMPLE_DOCUMENT: UploadResponse = {
 };
 
 export const api = {
-  async checkHealth() {
+  async checkHealth(): Promise<HealthResponse> {
     const res = await fetch(`${BASE_URL}/api/health`);
     if (!res.ok) throw new Error('Health check failed');
     return res.json();
