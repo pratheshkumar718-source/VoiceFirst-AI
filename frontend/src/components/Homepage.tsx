@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Mic,
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   FileCheck,
 } from 'lucide-react';
 import { AiModeModal } from './AiModeModal';
+import { api } from '../services/api';
 
 interface HomepageProps {
   onStartSession: (lang?: string, autoLoadSample?: boolean) => void;
@@ -32,6 +33,15 @@ export const Homepage: React.FC<HomepageProps> = ({
   const [isAiModeModalOpen, setIsAiModeModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentAiMode, setCurrentAiMode] = useState('Gemini Live');
+  const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    api.checkHealth()
+      .then((health) => {
+        setGeminiConfigured(Boolean(health?.gemini_live_configured));
+      })
+      .catch(() => {});
+  }, []);
 
   const playVoiceSample = (lang: 'en' | 'ta') => {
     if (!('speechSynthesis' in window)) return;
@@ -119,10 +129,22 @@ export const Homepage: React.FC<HomepageProps> = ({
               title="Click to view AI Engine architecture"
             >
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                {geminiConfigured !== false && (
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                )}
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    geminiConfigured === false ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
+                ></span>
               </span>
-              <span className="text-slate-800 text-[11px] sm:text-xs">{currentAiMode}</span>
+              <span className="text-slate-800 text-[11px] sm:text-xs">
+                {geminiConfigured === false
+                  ? isTamil
+                    ? 'API Key இல்லை'
+                    : 'API Key Not Set'
+                  : currentAiMode}
+              </span>
               <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600 transition-transform" />
             </button>
 
@@ -209,7 +231,7 @@ export const Homepage: React.FC<HomepageProps> = ({
             >
               <span>{isTamil ? 'AI பயன்முறை' : 'AI Engine Mode'}</span>
               <span className="text-[10px] bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded-full font-bold">
-                {currentAiMode}
+                {geminiConfigured === false ? 'API Key Not Set' : currentAiMode}
               </span>
             </button>
           </div>
@@ -628,6 +650,7 @@ export const Homepage: React.FC<HomepageProps> = ({
         isOpen={isAiModeModalOpen}
         onClose={() => setIsAiModeModalOpen(false)}
         language={selectedLanguage}
+        geminiConfigured={geminiConfigured}
         onSelectMode={(mode) => {
           if (mode === 'voice_live') setCurrentAiMode('Gemini Live');
           else if (mode === 'vision_scan') setCurrentAiMode('Vision Scanner');
