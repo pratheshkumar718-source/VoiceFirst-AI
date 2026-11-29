@@ -14,6 +14,7 @@ interface AiModeModalProps {
   isOpen: boolean;
   onClose: () => void;
   language: string;
+  geminiConfigured?: boolean | null;
   onSelectMode?: (mode: string) => void;
   onLaunchAssistant?: () => void;
 }
@@ -22,6 +23,7 @@ export const AiModeModal: React.FC<AiModeModalProps> = ({
   isOpen,
   onClose,
   language,
+  geminiConfigured,
   onSelectMode,
   onLaunchAssistant,
 }) => {
@@ -97,8 +99,18 @@ export const AiModeModal: React.FC<AiModeModalProps> = ({
                 <h3 className="text-sm sm:text-base font-black tracking-tight">
                   {isTamil ? 'AI பயன்முறை அமைப்புகள்' : 'AI Engine & Operation Mode'}
                 </h3>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30 font-extrabold">
-                  Active
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full border font-extrabold ${
+                    geminiConfigured === false
+                      ? 'bg-amber-500/20 text-amber-200 border-amber-400/30'
+                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                  }`}
+                >
+                  {geminiConfigured === false
+                    ? isTamil
+                      ? 'API Key இல்லை'
+                      : 'API Key Required'
+                    : 'Active'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-300 font-medium">
@@ -118,20 +130,48 @@ export const AiModeModal: React.FC<AiModeModalProps> = ({
         {/* Modal Content */}
         <div className="p-5 overflow-y-auto space-y-4">
           {/* Active Model Status Strip */}
-          <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
+          <div
+            className={`p-3.5 rounded-2xl border flex items-center justify-between text-xs ${
+              geminiConfigured === false
+                ? 'bg-amber-50 border-amber-200'
+                : 'bg-slate-50 border-slate-200'
+            }`}
+          >
             <div className="flex items-center gap-2.5">
-              <Activity className="w-4 h-4 text-emerald-600 animate-pulse" />
+              <Activity
+                className={`w-4 h-4 ${
+                  geminiConfigured === false
+                    ? 'text-amber-600'
+                    : 'text-emerald-600 animate-pulse'
+                }`}
+              />
               <div>
                 <span className="font-black text-slate-900 block">
-                  {isTamil ? 'செயலில் உள்ள AI மாடல்' : 'Active Intelligence Model'}
+                  {geminiConfigured === false
+                    ? isTamil
+                      ? 'Gemini API Key அமைக்கப்படவில்லை'
+                      : 'Gemini API Key Not Set'
+                    : isTamil
+                    ? 'செயலில் உள்ள AI மாடல்'
+                    : 'Active Intelligence Model'}
                 </span>
                 <span className="text-[11px] text-slate-500 font-medium">
-                  gemini-3.5-flash · Native Audio & Vision
+                  {geminiConfigured === false
+                    ? isTamil
+                      ? '.env கோப்பில் GEMINI_API_KEY ஐச் சேர்க்கவும்'
+                      : 'API key is required in .env to run the chatbot'
+                    : 'gemini-3.5-flash · Native Audio & Vision'}
                 </span>
               </div>
             </div>
-            <span className="text-[11px] font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-              Online
+            <span
+              className={`text-[11px] font-black px-2.5 py-1 rounded-full border shrink-0 ${
+                geminiConfigured === false
+                  ? 'text-amber-800 bg-amber-100 border-amber-300'
+                  : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+              }`}
+            >
+              {geminiConfigured === false ? 'API Key Not Set' : 'Online'}
             </span>
           </div>
 
