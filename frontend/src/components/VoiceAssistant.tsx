@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, Loader2, Sparkles, Send, Paperclip, Camera } from 'lucide-react';
+import { Mic, Loader2, Sparkles, Send, Paperclip, Camera, AlertTriangle } from 'lucide-react';
 import { AudioWaveform } from './AudioWaveform';
 import { ConversationDisplay } from './ConversationDisplay';
 import { CameraCaptureModal } from './CameraCaptureModal';
@@ -12,6 +12,7 @@ interface VoiceAssistantProps {
   language: string;
   documentContext?: any;
   currentDocument?: UploadResponse | null;
+  geminiConfigured?: boolean | null;
   onFieldDetected?: (field: string, value: string) => void;
   onDocumentAnalyzed?: (response: UploadResponse) => void;
 }
@@ -20,6 +21,7 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
   language,
   documentContext,
   currentDocument,
+  geminiConfigured,
   onFieldDetected,
   onDocumentAnalyzed,
 }) => {
@@ -41,6 +43,7 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
     messages,
     isAiSpeaking,
     serverMode,
+    geminiConfigured: wsGeminiConfigured,
     connect,
     sendAudioChunk,
     sendTextMessage,
@@ -52,6 +55,11 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
       setIsProcessing(false);
     },
   });
+
+  const isApiKeyMissing =
+    wsGeminiConfigured === false ||
+    serverMode === 'api_key_missing' ||
+    geminiConfigured === false;
 
   const {
     isRecording,
@@ -302,6 +310,8 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
               wsStatus === 'connected'
                 ? isRecording
                   ? 'bg-red-500 animate-pulse'
+                  : isApiKeyMissing
+                  ? 'bg-amber-500'
                   : 'bg-emerald-500'
                 : wsStatus === 'connecting'
                 ? 'bg-amber-500 animate-pulse'
@@ -312,7 +322,9 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
             {isRecording
               ? isTamil ? 'குரல் கேட்கிறது...' : 'Listening...'
               : wsStatus === 'connected'
-              ? serverMode === 'gemini_live'
+              ? isApiKeyMissing
+                ? isTamil ? 'API Key இல்லை' : 'API Key Not Set'
+                : serverMode === 'gemini_live'
                 ? 'Gemini Live'
                 : isTamil ? 'உதவியாளர் தயார்' : 'Online'
               : wsStatus === 'connecting'
@@ -321,6 +333,25 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
           </span>
         </button>
       </div>
+
+      {/* Gemini API Key Required Warning Banner */}
+      {isApiKeyMissing && (
+        <div className="mb-2.5 p-3 rounded-xl bg-amber-50 border border-amber-300/90 flex items-start gap-2.5 text-amber-950 shadow-2xs">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="text-xs leading-relaxed">
+            <p className="font-bold text-amber-900">
+              {isTamil
+                ? 'Gemini API Key தேவை — API key அமைக்கப்படவில்லை'
+                : 'Gemini API Key Required — API key is not set'}
+            </p>
+            <p className="text-[11px] text-amber-800 mt-0.5">
+              {isTamil
+                ? 'AI சாட்பாட்டைப் பயன்படுத்த, .env கோப்பில் GEMINI_API_KEY ஐச் சேர்த்து backend சேவையகத்தை மீண்டும் தொடங்கவும்.'
+                : 'To work with the AI chatbot, add your GEMINI_API_KEY in the .env file and restart the backend server.'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Main Conversation Stream */}
       <ConversationDisplay
