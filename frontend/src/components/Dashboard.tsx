@@ -41,7 +41,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
   });
   const [isAiModeModalOpen, setIsAiModeModalOpen] = useState(false);
   const [currentAiMode, setCurrentAiMode] = useState('Gemini Live');
+  const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
   const [activeTab, setActiveTab] = useState<'assistant' | 'documents' | 'review'>('assistant');
+
+  useEffect(() => {
+    api.checkHealth()
+      .then((health) => {
+        setGeminiConfigured(Boolean(health?.gemini_live_configured));
+      })
+      .catch(() => {});
+  }, []);
 
   // Always load official scholarship application on dashboard mount so form fields are visible
   useEffect(() => {
@@ -258,10 +267,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
               title="Click to view AI Engine architecture"
             >
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                {geminiConfigured !== false && (
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                )}
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    geminiConfigured === false ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
+                ></span>
               </span>
-              <span className="text-slate-800 text-[11px] sm:text-xs">{currentAiMode}</span>
+              <span className="text-slate-800 text-[11px] sm:text-xs">
+                {geminiConfigured === false
+                  ? isTamil
+                    ? 'API Key இல்லை'
+                    : 'API Key Not Set'
+                  : currentAiMode}
+              </span>
               <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600 transition-transform" />
             </button>
 
@@ -334,6 +355,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 language={language}
                 documentContext={currentDoc?.analysis}
                 currentDocument={currentDoc}
+                geminiConfigured={geminiConfigured}
                 onFieldDetected={handleFieldDetected}
                 onDocumentAnalyzed={handleDocumentAnalyzed}
               />
@@ -407,6 +429,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         isOpen={isAiModeModalOpen}
         onClose={() => setIsAiModeModalOpen(false)}
         language={language}
+        geminiConfigured={geminiConfigured}
         onSelectMode={(mode) => {
           if (mode === 'voice_live') setCurrentAiMode('Gemini Live');
           else if (mode === 'vision_scan') setCurrentAiMode('Vision Scanner');
