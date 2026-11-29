@@ -110,11 +110,40 @@ class GeminiLiveRelay:
 
         return candidate_name
 
+    def _has_api_key(self) -> bool:
+        api_key = settings.GEMINI_API_KEY or os.environ.get("GEMINI_API_KEY", "")
+        return bool(api_key and api_key.strip())
+
+    def _missing_api_key_message(self) -> str:
+        if self.language == "ta":
+            return (
+                "சாட்பாட்டைப் பயன்படுத்த Gemini API key தேவை. API key அமைக்கப்படவில்லை. "
+                "உங்கள் .env கோப்பில் GEMINI_API_KEY ஐச் சேர்த்து backend சேவையகத்தை மீண்டும் தொடங்கவும்."
+            )
+        return (
+            "Gemini API key is required to work with the chatbot. API key is not set. "
+            "Please add GEMINI_API_KEY to your .env file and restart the backend server."
+        )
+
+    async def send_missing_api_key_reply(self):
+        """Sends a clear chatbot reply stating that the Gemini API key is required and not set."""
+        message = self._missing_api_key_message()
+        self.conversation_transcript.append({"role": "model", "text": message})
+        await self.client_ws.send_json({
+            "type": "transcript",
+            "role": "model",
+            "text": message,
+            "isFinal": True
+        })
+        await self.client_ws.send_json({
+            "type": "turn_complete"
+        })
+
     async def connect_gemini_live(self) -> bool:
         """Connects to Google Gemini Live API over WebSocket."""
         api_key = settings.GEMINI_API_KEY or os.environ.get("GEMINI_API_KEY", "")
-        if not api_key:
-            logger.info("No GEMINI_API_KEY provided; using interactive VoiceFirst live engine.")
+        if not api_key.strip():
+            logger.info("GEMINI_API_KEY is not set; chatbot requires a Gemini API key.")
             return False
 
         url = f"{GEMINI_LIVE_WS_URL}?key={api_key}"
@@ -642,7 +671,8 @@ Return ONLY a JSON object:
     async def handle_client(self):
         """Main loop handling messages from browser client."""
         self.is_running = True
-        connected_to_live = await self.connect_gemini_live()
+        has_api_key = self._has_api_key()
+        connected_to_live = await self.connect_gemini_live() if has_api_key else False
 
         receiver_task = None
         if connected_to_live:
@@ -651,13 +681,23 @@ Return ONLY a JSON object:
                 "type": "status",
                 "status": "connected",
                 "mode": "gemini_live",
+                "gemini_configured": True,
                 "message": "Connected to Google Gemini Live API."
+            })
+        elif not has_api_key:
+            await self.client_ws.send_json({
+                "type": "status",
+                "status": "connected",
+                "mode": "api_key_missing",
+                "gemini_configured": False,
+                "message": self._missing_api_key_message()
             })
         else:
             await self.client_ws.send_json({
                 "type": "status",
                 "status": "connected",
                 "mode": "assistant_ready",
+                "gemini_configured": True,
                 "message": "Connected to VoiceFirst Assistant Engine."
             })
 
@@ -669,11 +709,17 @@ Return ONLY a JSON object:
                 if msg_type == "init":
                     self.language = data.get("language", self.language)
                     self.document_context = data.get("document_context", self.document_context)
-                    await self.simulate_conversation_step("")
+                    if not has_api_key:
+                        if not self.conversation_transcript:
+                            await self.send_missing_api_key_reply()
+                    else:
+                        await self.simulate_conversation_step("")
 
                 elif msg_type == "update_context":
                     self.language = data.get("language", self.language)
                     self.document_context = data.get("document_context", self.document_context)
+                    if not has_api_key:
+                        continue
                     doc_title = self.document_context.get("title", "Government Application")
                     self.last_asked_field = "full_name"
                     if self.language == "ta":
@@ -705,13 +751,17 @@ Return ONLY a JSON object:
                         "isFinal": True
                     })
 
-                    if connected_to_live:
+                    if not has_api_key:
+                        await self.send_missing_api_key_reply()
+                    elif connected_to_live:
                         await self.send_text_to_gemini(user_text)
                     else:
                         await self.simulate_conversation_step(user_text)
 
                 elif msg_type == "end_turn":
-                    if not connected_to_live:
+                    if not has_api_key:
+                        await self.send_missing_api_key_reply()
+                    elif not connected_to_live:
                         await self.simulate_conversation_step("")
 
                 elif msg_type == "ping":
